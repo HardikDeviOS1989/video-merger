@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Merger & Social Overlay Studio</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #131a22;
+      --panel-2: #1a2430;
+      --text: #eef3f8;
+      --muted: #94a3b8;
+      --accent: #16a34a;
+      --accent-2: #eab308;
+      --border: #263344;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.25fr 0.85fr;
+      gap: 18px;
+    }
+    @media (max-width: 900px) {
+      .wrap { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    .sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+    .stage-wrap {
+      background: #05070a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 300px;
+      padding: 10px;
+      overflow: hidden;
+    }
+    canvas {
+      max-width: 100%;
+      max-height: 460px;
+      border-radius: 8px;
+      background: #000;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 12px;
+    }
+    label { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 5px; }
+    select, input[type="range"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+    }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.warn { background: var(--accent-2); border-color: var(--accent-2); color: #111; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .queue {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .clip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 13px;
+    }
+    .clip-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+    .switches {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .switch-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 13px;
+    }
+    .switch-box label { flex-direction: row; align-items: center; color: var(--text); cursor: pointer; }
+    .status {
+      margin-top: 10px;
+      font-size: 13px;
+      color: #fde047;
+      min-height: 20px;
+    }
+    a.download-link {
+      display: inline-block;
+      margin-top: 10px;
+      color: #86efac;
+      font-weight: 600;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Video Merger & Social Overlay Studio</h1>
+      <div class="sub">Seamless crossfade + top-dropping YouTube/Instagram icons + browser export</div>
+
+      <div class="stage-wrap">
+        <canvas id="stage" width="1280" height="720"></canvas>
+      </div>
+
+      <div class="row">
+        <label>
+          Aspect Ratio
+          <select id="ratio">
+            <option value="auto">Auto (First Clip)</option>
+            <option value="16:9" selected>16:9 (YouTube)</option>
+            <option value="9:16">9:16 (Shorts / Reels)</option>
+            <option value="1:1">1:1 (Square)</option>
+          </select>
+        </label>
+        <label>
+          FPS
+          <select id="fps">
+            <option value="30" selected>30 FPS</option>
+            <option value="60">60 FPS</option>
+          </select>
+        </label>
+        <label>
+          Crossfade Overlap: <span id="fadeVal">0.5s</span>
+          <input id="fadeSec" type="range" min="0.2" max="1.5" step="0.1" value="0.5" />
+        </label>
+      </div>
+
+      <div class="switches">
+        <div class="switch-box">
+          <label><input type="checkbox" id="ytOutro" checked /> YouTube Top-Drop Icons</label>
+        </div>
+        <div class="switch-box">
+          <label><input type="checkbox" id="igOutro" /> Instagram Top-Drop Icons</label>
+        </div>
+      </div>
+
+      <div class="row">
+        <button id="previewOutroBtn" class="warn">Preview Outro Drop</button>
+        <button id="exportBtn" class="primary" disabled>Merge & Export Video</button>
+      </div>
+
+      <div class="status" id="status">Add 2 or more video clips to begin.</div>
+      <a id="downloadLink" class="download-link" style="display:none;">Download Merged Video</a>
+    </div>
+
+    <div class="card">
+      <h1>Clip Queue</h1>
+      <div class="sub">Reorder clips before merging</div>
+      <input id="fileInput" type="file" accept="video/*" multiple />
+      <div class="queue" id="queue"></div>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const queueEl = document.getElementById('queue');
+    const ratioEl = document.getElementById('ratio');
+    const fpsEl = document.getElementById('fps');
+    const fadeEl = document.getElementById('fadeSec');
+    const fadeValEl = document.getElementById('fadeVal');
+    const ytOutroEl = document.getElementById('ytOutro');
+    const igOutroEl = document.getElementById('igOutro');
+    const previewOutroBtn = document.getElementById('previewOutroBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const statusEl = document.getElementById('status');
+    const downloadLink = document.getElementById('downloadLink');
+
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+
+    let clips = [];
+    let outroPreviewStart = null;
+
+    fadeEl.addEventListener('input', () => {
+      fadeValEl.textContent = `${Number(fadeEl.value).toFixed(1)}s`;
+    });
+
+    fileInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      for (const file of files) {
+        const url = URL.createObjectURL(file);
+        const video = document.createElement('video');
+        video.src = url;
+        video.muted = true;
+        video.playsInline = true;
+        video.preload = 'metadata';
+        await new Promise((res) => {
+          video.onloadedmetadata = () => res();
+          video.onerror = () => res();
+        });
+        clips.push({
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Math.random()),
+          name: file.name,
+          file,
+          url,
+          width: video.videoWidth || 1280,
+          height: video.videoHeight || 720,
+          duration: Number.isFinite(video.duration) ? video.duration : 5
+        });
+      }
+      fileInput.value = '';
+      renderQueue();
+      applyCanvasRatio();
+    });
+
+    function renderQueue() {
+      queueEl.innerHTML = '';
+      clips.forEach((c, idx) => {
+        const row = document.createElement('div');
+        row.className = 'clip';
+        row.innerHTML = `
+          <div class="clip-title">${idx + 1}. ${c.name} (${c.duration.toFixed(1)}s)</div>
+          <button data-act="up" ${idx === 0 ? 'disabled' : ''}>↑</button>
+          <button data-act="down" ${idx === clips.length - 1 ? 'disabled' : ''}>↓</button>
+          <button data-act="del">✕</button>
+        `;
+        row.querySelector('[data-act="up"]')?.addEventListener('click', () => {
+          [clips[idx - 1], clips[idx]] = [clips[idx], clips[idx - 1]];
+          renderQueue();
+        });
+        row.querySelector('[data-act="down"]')?.addEventListener('click', () => {
+          [clips[idx + 1], clips[idx]] = [clips[idx], clips[idx + 1]];
+          renderQueue();
+        });
+        row.querySelector('[data-act="del"]')?.addEventListener('click', () => {
+          URL.revokeObjectURL(c.url);
+          clips.splice(idx, 1);
+          renderQueue();
+          applyCanvasRatio();
+        });
+        queueEl.appendChild(row);
+      });
+      exportBtn.disabled = clips.length < 1;
+    }
+
+    function applyCanvasRatio() {
+      const mode = ratioEl.value;
+      if (mode === '9:16') {
+        canvas.width = 720; canvas.height = 1280;
+      } else if (mode === '1:1') {
+        canvas.width = 1080; canvas.height = 1080;
+      } else if (mode === 'auto' && clips[0]) {
+        const ratio = clips[0].width / clips[0].height;
+        canvas.width = ratio < 0.8 ? 720 : 1280;
+        canvas.height = ratio < 0.8 ? 1280 : 720;
+      } else {
+        canvas.width = 1280; canvas.height = 720;
+      }
+    }
+    ratioEl.addEventListener('change', applyCanvasRatio);
+
+    function drawCover(video, alpha = 1) {
+      if (!video || video.readyState < 2) return;
+      const cw = canvas.width, ch = canvas.height;
+      const vw = video.videoWidth || cw, vh = video.videoHeight || ch;
+      const scale = Math.max(cw / vw, ch / vh);
+      const dw = vw * scale, dh = vh * scale;
+      const dx = (cw - dw) / 2, dy = (ch - dh) / 2;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+      ctx.drawImage(video, dx, dy, dw, dh);
+      ctx.restore();
+    }
+
+    // Top-dropping icons with no background box or text labels
+    function drawTopDroppingIcons(elapsedSec) {
+      const icons = [];
+      if (ytOutroEl.checked) {
+        icons.push(
+          { label: '👍', color: '#ff0033', delay: 0.0 },
+          { label: '↗',  color: '#ffffff', delay: 0.35 },
+          { label: '▶',  color: '#ff0033', delay: 0.7 },
+          { label: '🔔', color: '#facc15', delay: 1.05 }
+        );
+      }
+      if (igOutroEl.checked) {
+        icons.push(
+          { label: '♥',  color: '#f43f5e', delay: 0.18 },
+          { label: '✈',  color: '#e879f9', delay: 0.52 },
+          { label: '＋', color: '#fb923c', delay: 0.88 }
+        );
+      }
+      if (!icons.length) return;
+
+      const count = icons.length;
+      const spacing = canvas.width / (count + 1);
+      const targetY = canvas.height * 0.24;
+      const radius = Math.min(canvas.width, canvas.height) * 0.065;
+
+      icons.forEach((ic, i) => {
+        const t = elapsedSec - ic.delay;
+        if (t < 0) return;
+        const dropDur = 0.45;
+        const p = Math.min(1, t / dropDur);
+        const ease = 1 - Math.pow(1 - p, 3);
+        const y = -radius * 2 + (targetY + radius * 2) * ease;
+        const x = spacing * (i + 1);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = ic.color;
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 14;
+        ctx.fill();
+
+        ctx.fillStyle = ic.color === '#ffffff' ? '#111' : '#fff';
+        ctx.font = `700 ${Math.round(radius * 0.95)}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ic.label, x, y + 2);
+        ctx.restore();
+      });
+    }
+
+    previewOutroBtn.addEventListener('click', () => {
+      outroPreviewStart = performance.now();
+      const start = outroPreviewStart;
+      function frame(now) {
+        const elapsed = (now - start) / 1000;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#090d12';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        drawTopDroppingIcons(elapsed);
+        if (elapsed < 2.6) requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    });
+
+    function pickMimeType() {
+      const candidates = [
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/webm;codecs=vp9,opus',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      return candidates.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+    }
+
+    exportBtn.addEventListener('click', async () => {
+      if (!clips.length) return;
+      exportBtn.disabled = true;
+      downloadLink.style.display = 'none';
+      applyCanvasRatio();
+
+      const fps = Number(fpsEl.value);
+      const overlap = Number(fadeEl.value);
+
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      const audioCtx = new AudioCtx();
+      const dest = audioCtx.createMediaStreamDestination();
+
+      const videos = [];
+      const gains = [];
+      for (const c of clips) {
+        const v = document.createElement('video');
+        v.src = c.url;
+        v.playsInline = true;
+        v.crossOrigin = 'anonymous';
+        v.preload = 'auto';
+        await new Promise((res) => {
+          v.onloadedmetadata = () => res();
+          v.onerror = () => res();
+        });
+        const srcNode = audioCtx.createMediaElementSource(v);
+        const gainNode = audioCtx.createGain();
+        gainNode.gain.value = 0;
+        srcNode.connect(gainNode);
+        gainNode.connect(dest);
+        videos.push(v);
+        gains.push(gainNode);
+      }
+
+      const canvasStream = canvas.captureStream(fps);
+      const combined = new MediaStream([
+        ...canvasStream.getVideoTracks(),
+        ...dest.stream.getAudioTracks()
+      ]);
+
+      const mimeType = pickMimeType();
+      const recorder = new MediaRecorder(combined, mimeType ? { mimeType } : undefined);
+      const chunks = [];
+      recorder.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+
+      const recordDone = new Promise((resolve) => {
+        recorder.onstop = () => resolve();
+      });
+
+      recorder.start(250);
+      statusEl.textContent = 'Merging clips with seamless crossfade...';
+
+      // Play clips sequentially with overlap
+      let activeIndex = 0;
+      await videos[0].play().catch(() => {});
+      gains[0].gain.setTargetAtTime(1, audioCtx.currentTime, 0.03);
+
+      const startTime = performance.now();
+      const outroDuration = (ytOutroEl.checked || igOutroEl.checked) ? 2.4 : 0;
+
+      await new Promise((resolve) => {
+        function tick() {
+          const now = performance.now();
+          const curVid = videos[activeIndex];
+          const dur = Number.isFinite(curVid.duration) && curVid.duration > 0 ? curVid.duration : 5;
+          const rem = dur - curVid.currentTime;
+
+          ctx.fillStyle = '#000';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          const nextIdx = activeIndex + 1;
+          const hasNext = nextIdx < videos.length;
+
+          if (hasNext && rem <= overlap) {
+            const nextVid = videos[nextIdx];
+            if (nextVid.paused && nextVid.ended === false) {
+              nextVid.play().catch(() => {});
+            }
+            const p = Math.max(0, Math.min(1, 1 - rem / overlap));
+            drawCover(curVid, 1 - p);
+            drawCover(nextVid, p);
+            gains[activeIndex].gain.setTargetAtTime(1 - p, audioCtx.currentTime, 0.03);
+            gains[nextIdx].gain.setTargetAtTime(p, audioCtx.currentTime, 0.03);
+
+            if (curVid.ended || rem <= 0.04) {
+              curVid.pause();
+              gains[activeIndex].gain.setTargetAtTime(0, audioCtx.currentTime, 0.03);
+              activeIndex = nextIdx;
+            }
+          } else {
+            drawCover(curVid, 1);
+            gains[activeIndex].gain.setTargetAtTime(1, audioCtx.currentTime, 0.03);
+            if (curVid.ended && !hasNext) {
+              resolve();
+              return;
+            }
+          }
+
+          // Outro drop near the end of final clip
+          if (!hasNext && outroDuration > 0 && rem <= outroDuration) {
+            drawTopDroppingIcons(outroDuration - rem);
+          }
+
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      });
+
+      recorder.stop();
+      await recordDone;
+      audioCtx.close().catch(() => {});
+
+      const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+      const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+      const url = URL.createObjectURL(blob);
+      downloadLink.href = url;
+      downloadLink.download = `merged-video.${ext}`;
+      downloadLink.textContent = `Download merged-video.${ext}`;
+      downloadLink.style.display = 'inline-block';
+      statusEl.textContent = `Done! Ready to download (.${ext}).`;
+      exportBtn.disabled = false;
+    });
+  </script>
+</body>
+</html>
